@@ -96,7 +96,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 <div id="top"><div id="lcd"><span class="k">RUMO</span><b id="hdg">---°</b><span class="k" id="dk" hidden>DESTINO</span><b id="dst" hidden></b></div><div id="hint"></div><div id="comp"><div id="ring"><div id="tk"></div><b class="n">N</b><b class="e">L</b><b class="s">S</b><b class="w">O</b></div><i id="pt"></i><div id="pw"><svg viewBox="0 0 26 38"><polygon id="nd" points="13,1.5 24,36 13,29 2,36"/></svg></div></div></div>
 <div id="stage"><div id="cross"></div><i id="me"><svg viewBox="0 0 34 34"><polygon points="17,2 30,31 17,24 4,31" fill="#f2f2f2" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg></i></div>
 <div id="cur">Buscando GPS…</div>
-<div id="dbg">v8.5.1</div>
+<div id="dbg">v8.5.2</div>
 </div>
 <div id="dlg" hidden><div class="box">
 <div class="ttl">Apontar a bússola para…</div>
@@ -146,13 +146,12 @@ function predict(p,h){ // compensa o atraso do GPS andando para frente na direca
   const L=Math.min(spd*(0.5+(Date.now()-fixT)/1000),40);
   return{lat:p.lat+Math.cos(h*rad)*L/R/rad,lon:p.lon+Math.sin(h*rad)*L/(R*Math.cos(p.lat*rad))/rad};
 }
-
 const EP=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.openstreetmap.fr/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const T=0.005,M=0.0008,KEEP=['name','ref','oneway','junction','highway','bridge','tunnel','layer','lanes','lanes:forward','lanes:backward','turn:lanes','turn:lanes:forward','turn:lanes:backward'];
 const tw={},loading={},failAt={};
 let lastK='';
 const tk=(i,j)=>i+'_'+j;
-const status=m=>{$('dbg').textContent='v8.5.1 · '+new Date().toLocaleTimeString()+' · '+m};
+const status=m=>{$('dbg').textContent='v8.5.2 · '+new Date().toLocaleTimeString()+' · '+m};
 const slim=e=>({id:e.id,nodes:e.nodes,geometry:e.geometry.map(q=>({lat:q.lat,lon:q.lon})),tags:Object.fromEntries(KEEP.filter(k=>e.tags&&e.tags[k]!=null).map(k=>[k,e.tags[k]]))});
 
 function rebuild(i,j){
@@ -282,6 +281,11 @@ function analyze(p,h){
       if(!!(v.tags.bridge||v.tags.tunnel)!==!!(w.tags.bridge||w.tags.tunnel)||(v.tags.layer||'0')!==(w.tags.layer||'0'))continue;
       const j=v.nodes.indexOf(id);if(j<0)continue;
       const vg=v.geometry.map(q=>xy(q,p)),vo=v.tags.oneway;
+      // continuacao da propria rua com outro nome (a via termina aqui e segue em frente): nao e rua transversal
+      if((j===0||j===vg.length-1)&&!/_link$/.test(v.tags.highway||'')){
+        const nb=j===0?vg[1]:vg[j-1];
+        if(nb&&Math.abs(nd(brg(vg[j],nb)-brg(g[k-dir],g[k])))<35)continue;
+      }
       let side='C';
       if(vo==='yes'||vo==='-1'){
         let a,b;
