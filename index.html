@@ -9,7 +9,8 @@
 <style>
 :root{--bg:#0b0b0b;--fg:#f2f2f2;--mut:#7a7a7a;--line:#3a3a3a;--red:#bb1d24;--redhi:#e8363e;--amber:#e59a24;--blue:#3b839c;--green:#3c8f46;--minor:#cfcfcf;
 --hf:"HelveticaNeue-CondensedBold","Helvetica Neue","Arial Narrow",Arial,sans-serif;--lcd:ui-monospace,"SF Mono",Menlo,monospace}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*,*::before,*::after{box-sizing:border-box}
+*{-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:800 18px var(--hf)}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(#ffffff17 1px,transparent 1.3px);background-size:22px 22px}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .9 0 0 0 -.32'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>")}
@@ -50,8 +51,8 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 #stage{flex:1;position:relative;overflow:hidden;display:flex}
 #stage::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:24px;margin-left:-12px;background:#f2f2f2;border:3px solid #000;box-shadow:0 0 0 2px var(--line)}
 #stage::after{content:"";position:absolute;left:50%;top:-56px;bottom:0;width:4px;margin-left:-2px;background:repeating-linear-gradient(to bottom,#555 0 16px,transparent 16px 32px);animation:flow .8s linear infinite;will-change:transform}
-#cross{flex:1;position:relative;z-index:1;display:flex;flex-direction:column-reverse;gap:16px;padding:12px 0 50px}
-.row{position:relative;flex:none;animation:slide .25s ease-out}
+#cross{position:absolute;inset:0;z-index:1;overflow:hidden;-webkit-mask:linear-gradient(to bottom,transparent 0,#000 16%);mask:linear-gradient(to bottom,transparent 0,#000 16%)}
+.row{position:absolute;left:0;right:0;bottom:50px;transition:transform .4s linear;will-change:transform;animation:fadein .3s ease-out}
 .nm{font:800 30px/1.05 var(--hf);text-transform:uppercase;letter-spacing:.3px;color:var(--fg)}
 .nm span{background:#000;padding:0 6px;position:relative}
 .nm i{font:600 14px var(--lcd);color:var(--amber);margin-left:8px;letter-spacing:0;text-transform:none}
@@ -61,7 +62,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 .row.R .bar{margin-left:auto;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%)}
 .row.C .bar{width:100%;clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%,0 50%)}
 #me{position:absolute;left:50%;bottom:6px;width:34px;height:34px;margin-left:-17px;z-index:2;animation:bob 1.6s ease-in-out infinite}
-#me svg{width:100%;height:100%;display:block}
+#me svg{width:100%;height:100%;display:block;overflow:visible}
 /* rua atual */
 #cur{position:relative;margin-top:6px;padding:12px 18px 10px;text-align:center;background:#000;border:2px solid #2b2b2b;border-top:3px solid var(--line);border-radius:6px;font:800 30px/1.05 var(--hf);text-transform:uppercase;letter-spacing:.3px}
 #cur::before{content:"";position:absolute;inset:4px;pointer-events:none;background:radial-gradient(circle at 4px 4px,#777 0 2px,transparent 2.6px) no-repeat,radial-gradient(circle at calc(100% - 4px) 4px,#777 0 2px,transparent 2.6px) no-repeat,radial-gradient(circle at 4px calc(100% - 4px),#777 0 2px,transparent 2.6px) no-repeat,radial-gradient(circle at calc(100% - 4px) calc(100% - 4px),#777 0 2px,transparent 2.6px) no-repeat}
@@ -86,7 +87,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 #res button:active small{color:#000}
 @keyframes boot{0%{opacity:0}12%{opacity:1}22%{opacity:.25}34%,100%{opacity:1}}
 @keyframes pop{from{transform:translateY(-8px);opacity:0}}
-@keyframes slide{from{transform:translateY(-14px);opacity:0}}
+@keyframes fadein{from{opacity:0}}
 @keyframes flow{to{transform:translateY(32px)}}
 @keyframes bob{50%{transform:scale(1.08)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -96,7 +97,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 <div id="top"><div id="lcd"><span class="k">RUMO</span><b id="hdg">---°</b><span class="k" id="dk" hidden>DESTINO</span><b id="dst" hidden></b></div><div id="hint"></div><div id="comp"><div id="ring"><div id="tk"></div><b class="n">N</b><b class="e">L</b><b class="s">S</b><b class="w">O</b></div><i id="pt"></i><div id="pw"><svg viewBox="0 0 26 38"><polygon id="nd" points="13,1.5 24,36 13,29 2,36"/></svg></div></div></div>
 <div id="stage"><div id="cross"></div><i id="me"><svg viewBox="0 0 34 34"><polygon points="17,2 30,31 17,24 4,31" fill="#f2f2f2" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg></i></div>
 <div id="cur">Buscando GPS…</div>
-<div id="dbg">v8.5.2</div>
+<div id="dbg">v8.6</div>
 </div>
 <div id="dlg" hidden><div class="box">
 <div class="ttl">Apontar a bússola para…</div>
@@ -151,7 +152,7 @@ const T=0.005,M=0.0008,KEEP=['name','ref','oneway','junction','highway','bridge'
 const tw={},loading={},failAt={};
 let lastK='';
 const tk=(i,j)=>i+'_'+j;
-const status=m=>{$('dbg').textContent='v8.5.2 · '+new Date().toLocaleTimeString()+' · '+m};
+const status=m=>{$('dbg').textContent='v8.6 · '+new Date().toLocaleTimeString()+' · '+m};
 const slim=e=>({id:e.id,nodes:e.nodes,geometry:e.geometry.map(q=>({lat:q.lat,lon:q.lon})),tags:Object.fromEntries(KEEP.filter(k=>e.tags&&e.tags[k]!=null).map(k=>[k,e.tags[k]]))});
 
 function rebuild(i,j){
@@ -307,19 +308,28 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const put=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
 const rows=new Map();
 function clearCross(){rows.forEach(e=>e.remove());rows.clear()}
+const BOT=50,DM=300,GAP=8; // BOT = folga embaixo (posicao final), DM = distancia maxima mostrada (m)
 function syncCross(list){
-  const box=$('cross'),keep=new Set(list.map(c=>c.n));
+  const box=$('cross'),H=Math.max(box.clientHeight-BOT,120),keep=new Set(list.map(c=>c.n));
   rows.forEach((e,k)=>{if(!keep.has(k)){e.remove();rows.delete(k)}});
-  list.forEach((c,i)=>{
-    let e=rows.get(c.n);
+  let floor=0;
+  list.forEach(c=>{
+    let e=rows.get(c.n),fresh=false;
     if(!e){
+      fresh=true;
       e=document.createElement('div');
       e.innerHTML='<div class="nm"><span><b></b><i></i></span></div><div class="bar"></div>';
       e.querySelector('b').textContent=c.n;
+      e.style.transition='none';
+      e.className='row '+c.side;
       rows.set(c.n,e);box.appendChild(e);
+      e._rh=e.offsetHeight||58;
     }
     const cl='row '+c.side;if(e.className!==cl)e.className=cl;
-    e.style.order=i;
+    const y=Math.max(c.d/DM*H,floor);   // posicao ligada a distancia; empurra para cima se encostar na rua mais proxima
+    floor=y+e._rh+GAP;
+    e.style.transform=`translateY(${-y}px)`;
+    if(fresh){void e.offsetWidth;e.style.transition=''}
     const di=e.querySelector('i'),tx=fmtD(c.d);
     if(di.textContent!==tx)di.textContent=tx;
   });
