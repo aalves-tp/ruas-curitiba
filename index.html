@@ -94,10 +94,10 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 </style></head>
 <body><div id="app">
 <div id="lanes"></div>
-<div id="top"><div id="lcd"><span class="k">RUMO</span><b id="hdg">---°</b><span class="k" id="dk" hidden>DESTINO</span><b id="dst" hidden></b></div><div id="hint"></div><div id="comp"><div id="ring"><div id="tk"></div><b class="n">N</b><b class="e">L</b><b class="s">S</b><b class="w">O</b></div><i id="pt"></i><div id="pw"><svg viewBox="0 0 26 38"><polygon id="nd" points="13,1.5 24,36 13,29 2,36"/></svg></div></div></div>
+<div id="top"><div id="lcd"><span class="k">NÚMERO</span><b id="hdg">—</b><span class="k" id="dk" hidden>DESTINO</span><b id="dst" hidden></b></div><div id="hint"></div><div id="comp"><div id="ring"><div id="tk"></div><b class="n">N</b><b class="e">L</b><b class="s">S</b><b class="w">O</b></div><i id="pt"></i><div id="pw"><svg viewBox="0 0 26 38"><polygon id="nd" points="13,1.5 24,36 13,29 2,36"/></svg></div></div></div>
 <div id="stage"><div id="cross"></div><i id="me"><svg viewBox="0 0 34 34"><polygon points="17,2 30,31 17,24 4,31" fill="#f2f2f2" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg></i></div>
 <div id="cur">Buscando GPS…</div>
-<div id="dbg">v8.6</div>
+<div id="dbg">v8.7</div>
 </div>
 <div id="dlg" hidden><div class="box">
 <div class="ttl">Apontar a bússola para…</div>
@@ -133,7 +133,6 @@ function compassUpdate(){
     pr=nd(brg([0,0],v)-h);
     $('dst').textContent=fmtD(Math.hypot(v[0],v[1])).toUpperCase();
   }else if(tgt)$('dst').textContent='…';
-  $('hdg').textContent=hd==null?'---°':String(Math.round(hd)%360).padStart(3,'0')+'° '+CARD[Math.round(hd/45)%8];
   prot+=nd(pr-prot);
   $('pw').style.transform=`rotate(${prot}deg)`;
 }
@@ -147,12 +146,13 @@ function predict(p,h){ // compensa o atraso do GPS andando para frente na direca
   const L=Math.min(spd*(0.5+(Date.now()-fixT)/1000),40);
   return{lat:p.lat+Math.cos(h*rad)*L/R/rad,lon:p.lon+Math.sin(h*rad)*L/(R*Math.cos(p.lat*rad))/rad};
 }
+
 const EP=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.openstreetmap.fr/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const T=0.005,M=0.0008,KEEP=['name','ref','oneway','junction','highway','bridge','tunnel','layer','lanes','lanes:forward','lanes:backward','turn:lanes','turn:lanes:forward','turn:lanes:backward'];
 const tw={},loading={},failAt={};
 let lastK='';
 const tk=(i,j)=>i+'_'+j;
-const status=m=>{$('dbg').textContent='v8.6 · '+new Date().toLocaleTimeString()+' · '+m};
+const status=m=>{$('dbg').textContent='v8.7 · '+new Date().toLocaleTimeString()+' · '+m};
 const slim=e=>({id:e.id,nodes:e.nodes,geometry:e.geometry.map(q=>({lat:q.lat,lon:q.lon})),tags:Object.fromEntries(KEEP.filter(k=>e.tags&&e.tags[k]!=null).map(k=>[k,e.tags[k]]))});
 
 function rebuild(i,j){
@@ -166,24 +166,25 @@ function rebuild(i,j){
 }
 function store(k,arr){
   try{
-    const idx=JSON.parse(localStorage.getItem('rt3:idx')||'[]').filter(x=>x!==k);idx.push(k);
-    while(idx.length>40)localStorage.removeItem('rt3:'+idx.shift());
-    localStorage.setItem('rt3:'+k,JSON.stringify(arr));
-    localStorage.setItem('rt3:idx',JSON.stringify(idx));
+    const idx=JSON.parse(localStorage.getItem('rt4:idx')||'[]').filter(x=>x!==k);idx.push(k);
+    while(idx.length>40)localStorage.removeItem('rt4:'+idx.shift());
+    localStorage.setItem('rt4:'+k,JSON.stringify(arr));
+    localStorage.setItem('rt4:idx',JSON.stringify(idx));
   }catch(e){}
 }
 function here(){return cur?[Math.floor(cur.lat/T),Math.floor(cur.lon/T)]:null}
 
-async function loadTile(i,j){
+async function loadTile(i,j,low){
   const k=tk(i,j);
   if(tw[k]||loading[k]||Date.now()-(failAt[k]||0)<4000)return;
+  if(low&&Object.keys(loading).length)return; // vizinhos esperam o bloco atual terminar
   try{
-    const c=localStorage.getItem('rt3:'+k);
+    const c=localStorage.getItem('rt4:'+k);
     if(c){tw[k]=JSON.parse(c);const h=here()||[i,j];rebuild(h[0],h[1]);status('cache local, '+ways.length+' vias');if(cur)update(cur,hd);return}
   }catch(e){}
   loading[k]=1;
   const S=i*T-M,W=j*T-M,N=(i+1)*T+M,E=(j+1)*T+M;
-  const q=`[out:json][timeout:25];way(${S},${W},${N},${E})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"];out body geom;`;
+  const q=`[out:json][timeout:25];way(${S},${W},${N},${E})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|road|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"];out body geom;`;
   if(!ways.length)$('hint').textContent='carregando mapa…';
   try{
     const res=await Promise.any(EP.map(async u=>{
@@ -213,13 +214,11 @@ function ensure(p){
   if(k!==lastK&&tw[k]){lastK=k;rebuild(i,j)}
   loadTile(i,j);
   if(!tw[k])return;
-  const ml=111320,mo=111320*Math.cos(p.lat*rad),dy=(p.lat-i*T)*ml,dx=(p.lon-j*T)*mo,D=150;
-  if(dy<D)loadTile(i-1,j);
-  if(T*ml-dy<D)loadTile(i+1,j);
-  if(dx<D)loadTile(i,j-1);
-  if(T*mo-dx<D)loadTile(i,j+1);
+  const ml=111320,mo=111320*Math.cos(p.lat*rad),dy=(p.lat-i*T)*ml,dx=(p.lon-j*T)*mo,D=350;
+  const S=dy<D,N=T*ml-dy<D,W=dx<D,E=T*mo-dx<D;
+  if(S)loadTile(i-1,j,1);if(N)loadTile(i+1,j,1);if(W)loadTile(i,j-1,1);if(E)loadTile(i,j+1,1);
+  if(S&&W)loadTile(i-1,j-1,1);if(S&&E)loadTile(i-1,j+1,1);if(N&&W)loadTile(i+1,j-1,1);if(N&&E)loadTile(i+1,j+1,1);
 }
-
 const kindOf=a=>{
   const th=a.includes('through')||a.includes('none'),oth=a.filter(z=>z!=='through'&&z!=='none');
   return oth.length?(th?'o':'m'):'s';
@@ -249,10 +248,19 @@ const P={through:['M20 52V14','M10 24L20 10L30 24'],left:['M22 52V34Q22 22 10 22
 P.sharp_left=P.left;P.sharp_right=P.right;P.none=P.through;P.merge_to_left=P.slight_left;P.merge_to_right=P.slight_right;
 const icon=a=>'<svg viewBox="0 0 40 56" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">'+[...new Set(a)].flatMap(x=>P[x]||P.through).map(d=>`<path d="${d}"/>`).join('')+'</svg>';
 
+const DMAX=300;
+function segInt(a,b,c,d){
+  const rx=b[0]-a[0],ry=b[1]-a[1],sx=d[0]-c[0],sy=d[1]-c[1],den=rx*sy-ry*sx;
+  if(Math.abs(den)<1e-9)return null;
+  const qx=c[0]-a[0],qy=c[1]-a[1],t=(qx*sy-qy*sx)/den,u=(qx*ry-qy*rx)/den;
+  return(t>=-0.001&&t<=1.001&&u>=-0.001&&u<=1.001)?{t,u}:null;
+}
 function analyze(p,h){
+  const gc=new Map();
+  const gOf=v=>{let g=gc.get(v.id);if(!g){g=v.geometry.map(q=>xy(q,p));gc.set(v.id,g)}return g};
   let best=null;
   for(const w of ways){
-    const g=w.geometry.map(q=>xy(q,p));
+    const g=gOf(w);
     for(let i=0;i<g.length-1;i++){
       const a=g[i],b=g[i+1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1;
       const t=Math.max(0,Math.min(1,-(a[0]*dx+a[1]*dy)/L2));
@@ -263,40 +271,98 @@ function analyze(p,h){
       if((ow==='yes'||w.tags.junction==='roundabout')&&dir<0)continue;
       if(ow==='-1'&&dir>0)continue;
       const sc=d+Math.min(df,180-df)*0.3+(w.id===lastWay?-8:0);
-      if(!best||sc<best.sc)best={w,g,i,dir,d,sc};
+      if(!best||sc<best.sc)best={w,g,i,dir,d,sc,t};
     }
   }
   if(!best)return null;
   lastWay=best.w.id;
-  const {w,g,dir}=best,found={};
-  const idx=[];
-  if(dir>0)for(let k=best.i+1;k<g.length;k++)idx.push(k);else for(let k=best.i;k>=0;k--)idx.push(k);
-  let acc=0,pos=[0,0];
-  for(const k of idx){
-    acc+=Math.hypot(g[k][0]-pos[0],g[k][1]-pos[1]);pos=g[k];
-    if(acc>300)break;
-    if(acc<4)continue;
-    const id=w.nodes[k];
-    for(const v of ways){
-      if(v===w||!nm(v)||nm(v)===nm(w))continue;
-      if(!!(v.tags.bridge||v.tags.tunnel)!==!!(w.tags.bridge||w.tags.tunnel)||(v.tags.layer||'0')!==(w.tags.layer||'0'))continue;
-      const j=v.nodes.indexOf(id);if(j<0)continue;
-      const vg=v.geometry.map(q=>xy(q,p)),vo=v.tags.oneway;
-      // continuacao da propria rua com outro nome (a via termina aqui e segue em frente): nao e rua transversal
-      if((j===0||j===vg.length-1)&&!/_link$/.test(v.tags.highway||'')){
-        const nb=j===0?vg[1]:vg[j-1];
-        if(nb&&Math.abs(nd(brg(vg[j],nb)-brg(g[k-dir],g[k])))<35)continue;
-      }
-      let side='C';
-      if(vo==='yes'||vo==='-1'){
-        let a,b;
-        if(vo==='yes'){if(j<vg.length-1){a=vg[j];b=vg[j+1]}else{a=vg[j-1];b=vg[j]}}
-        else{if(j>0){a=vg[j];b=vg[j-1]}else{a=vg[j+1];b=vg[j]}}
-        side=nd(brg(a,b)-h)>0?'R':'L';
-      }
-      const n=nm(v);
-      if(!found[n]||found[n].d>acc)found[n]={n,side,d:acc};
+  const {w,g,dir}=best;
+  // caminho a frente: comeca na sua posicao sobre a via e segue ate DMAX metros,
+  // passando para a proxima via quando a rua e dividida em varios trechos (mesmo nome ou continuacao reta)
+  const a0=g[best.i],b0=g[best.i+1];
+  const pts=[[a0[0]+best.t*(b0[0]-a0[0]),a0[1]+best.t*(b0[1]-a0[1])]],ids=new Set([w.id]),names=new Set([nm(w)]);
+  let len=0,cw=w,cg=g,cdir=dir,cstart=dir>0?best.i+1:best.i;
+  const walk=()=>{
+    for(let k=cstart;k>=0&&k<cg.length;k+=cdir){
+      const q=cg[k],l=pts[pts.length-1];
+      len+=Math.hypot(q[0]-l[0],q[1]-l[1]);pts.push(q);
+      if(len>DMAX)return;
     }
+  };
+  walk();
+  for(let it=0;it<8&&len<DMAX;it++){
+    const E=pts[pts.length-1],bear=brg(pts[pts.length-2],E);
+    let nx=null;
+    for(const v of ways){
+      if(ids.has(v.id))continue;
+      const vg=gOf(v),ow=v.tags.oneway;
+      for(const end of [0,vg.length-1]){
+        if(Math.hypot(vg[end][0]-E[0],vg[end][1]-E[1])>8)continue;
+        const vd=end===0?1:-1;
+        if((ow==='yes'&&vd<0)||(ow==='-1'&&vd>0))continue;
+        const nb=end===0?vg[1]:vg[vg.length-2],ang=Math.abs(nd(brg(vg[end],nb)-bear));
+        const same=nm(v)===nm(cw);
+        if(!(same?ang<50:(ang<35&&!/_link$/.test(v.tags.highway||''))))continue;
+        const sc=ang-(same?100:0);
+        if(!nx||sc<nx.sc)nx={v,vg,end,vd,sc};
+      }
+    }
+    if(!nx)break;
+    ids.add(nx.v.id);names.add(nm(nx.v));
+    cw=nx.v;cg=nx.vg;cdir=nx.vd;cstart=nx.end===0?1:nx.vg.length-2;
+    walk();
+  }
+  const cum=[0];
+  for(let n=1;n<pts.length;n++)cum.push(cum[n-1]+Math.hypot(pts[n][0]-pts[n-1][0],pts[n][1]-pts[n-1][1]));
+  // cruzamentos: onde outra via cruza o caminho (ou termina encostada nele)
+  const found={},lw=!!(w.tags.bridge||w.tags.tunnel),ll=w.tags.layer||'0';
+  for(const v of ways){
+    if(ids.has(v.id)||!nm(v)||names.has(nm(v)))continue;
+    if(!!(v.tags.bridge||v.tags.tunnel)!==lw||(v.tags.layer||'0')!==ll)continue;
+    const vg=gOf(v);
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(const q of vg){if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}
+    if(x1<-350||x0>350||y1<-350||y0>350)continue;
+    let hit=null;
+    for(let m=0;m<vg.length-1;m++){
+      for(let n=0;n<pts.length-1;n++){
+        const r=segInt(pts[n],pts[n+1],vg[m],vg[m+1]);
+        if(!r)continue;
+        const al=cum[n]+r.t*(cum[n+1]-cum[n]);
+        if(!hit||al<hit.al)hit={m,n,u:r.u,al,near:false};
+      }
+    }
+    if(!hit){ // T sem encostar: ponta da via a poucos metros do caminho
+      for(const end of [0,vg.length-1]){
+        const E=vg[end],nb=end===0?vg[1]:vg[vg.length-2];
+        for(let n=0;n<pts.length-1;n++){
+          const a=pts[n],b=pts[n+1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1;
+          const t=Math.max(0,Math.min(1,((E[0]-a[0])*dx+(E[1]-a[1])*dy)/L2));
+          if(Math.hypot(a[0]+t*dx-E[0],a[1]+t*dy-E[1])>6)continue;
+          const ang=Math.abs(nd(brg(E,nb)-brg(a,b)));
+          if(ang<35||ang>145)continue;
+          const al=cum[n]+t*(cum[n+1]-cum[n]);
+          if(!hit||al<hit.al)hit={m:end===0?0:vg.length-2,n,u:end===0?0:1,al,near:true};
+        }
+      }
+    }
+    if(!hit||hit.al<4||hit.al>DMAX)continue;
+    const c=vg[hit.m],d=vg[hit.m+1],pb=brg(pts[hit.n],pts[hit.n+1]);
+    // continuacao da propria rua com outro nome: nao e transversal
+    const sl=Math.hypot(d[0]-c[0],d[1]-c[1]);
+    let ei=-1;
+    if(hit.m===0&&hit.u*sl<8)ei=0;else if(hit.m===vg.length-2&&(1-hit.u)*sl<8)ei=vg.length-1;
+    if(ei>=0&&!hit.near&&!/_link$/.test(v.tags.highway||'')){
+      const nb=ei===0?vg[1]:vg[vg.length-2];
+      if(Math.abs(nd(brg(vg[ei],nb)-pb))<35)continue;
+    }
+    let side='C';const vo=v.tags.oneway;
+    if(vo==='yes'||vo==='-1'){
+      const a=vo==='yes'?c:d,b=vo==='yes'?d:c;
+      side=nd(brg(a,b)-pb)>0?'R':'L';
+    }
+    const n=nm(v);
+    if(!found[n]||found[n].d>hit.al)found[n]={n,side,d:hit.al};
   }
   const fl=Object.values(found).sort((a,b)=>a.d-b.d).slice(0,5);
   const mv=new Set(fl.filter(c=>c.d<fl[0].d+30).map(c=>c.side));
@@ -337,7 +403,9 @@ function syncCross(list){
 function render(r){
   lastR=r;
   if(!r){put($('cur'),'Sem rua detectada<small>mova-se para calibrar a direção</small>');clearCross();put($('lanes'),'');return}
-  put($('cur'),esc(r.name)+(r.nl?`<small>${esc(r.nl)} faixa${r.nl>1?'s':''}</small>`:''));
+  const sm=[geo.bairro,r.nl&&`${r.nl} faixa${r.nl>1?'s':''}`].filter(Boolean).map(esc).join(' · ');
+  put($('cur'),esc(r.name)+(sm?`<small>${sm}</small>`:''));
+  $('hdg').textContent=geoNum(r.name);
   syncCross(r.cross);
   put($('lanes'),r.lanes?r.lanes.list.map((l,i)=>`<div class="lane ${l.k}" data-i="${i}">${icon(l.a)}<small>${{s:'RETO',o:'RETO / VIRAR',m:'SÓ VIRAR',e:'RETO / VIRAR (est.)',es:'RETO (est.)'}[l.k]}</small></div>`).join(''):'');
   const src=r.lanes&&r.lanes.src;
@@ -371,12 +439,36 @@ $('hint').addEventListener('click',e=>{
   try{localStorage.removeItem('ul:'+lastR.wid+':'+lastR.dir)}catch(x){}
   if(cur)update(cur,hd);
 });
+
+// ---- bairro e numero da rua (Nominatim reverse) ----
+let geo={t:0,lat:0,lon:0,bairro:'',num:'',road:''},geoBusy=false,geoLast=0;
+const normR=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\b(cel|dr|dra|prof|profa|eng|pres|gen|mal|cap|ten|dep|des|pe|sto|sta)\b\.?/g,m=>({cel:'coronel',dr:'doutor',dra:'doutora',prof:'professor',profa:'professora',eng:'engenheiro',pres:'presidente',gen:'general',mal:'marechal',cap:'capitao',ten:'tenente',dep:'deputado',des:'desembargador',pe:'padre',sto:'santo',sta:'santa'}[m.replace('.','')])).replace(/\b(rua|r|avenida|av|travessa|tv|alameda|al|estrada|rodovia|rod|praca|pca)\b\.?/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function sameRoad(a,b){const x=normR(a),y=normR(b);return !!x&&!!y&&(x===y||x.includes(y)||y.includes(x))}
+function geoNum(name){
+  if(!geo.t||!geo.num||Date.now()-geo.t>30000)return '—';
+  if(cur&&Math.hypot(...xy(cur,geo))>150)return '—';
+  return sameRoad(name,geo.road)?geo.num:'—';
+}
+async function geoUpdate(p){
+  if(geoBusy||Date.now()-geoLast<2500)return;
+  if(geo.t&&Math.hypot(...xy(p,geo))<35)return;
+  geoBusy=true;geoLast=Date.now();
+  try{
+    const r=await fetchT(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=pt-BR&lat=${p.lat}&lon=${p.lon}`);
+    const a=(await r.json()).address||{};
+    geo={t:Date.now(),lat:p.lat,lon:p.lon,bairro:a.suburb||a.neighbourhood||a.quarter||a.city_district||a.borough||'',num:a.house_number||'',road:a.road||a.pedestrian||a.footway||''};
+  }catch(e){}
+  geoBusy=false;
+  if(cur)update(cur,hd);
+}
 function update(p,h){
   compassUpdate();
   ensure(p);
+  geoUpdate(p);
   if(h==null){
     const w=nearest(p);
-    put($('cur'),w?esc(nm(w))+'<small>mova-se para ver ruas transversais e faixas</small>':'Localizando rua…<small>mova-se para detectar a direção</small>');
+    put($('cur'),w?esc(nm(w))+'<small>'+(geo.bairro?esc(geo.bairro):'mova-se para ver ruas transversais e faixas')+'</small>':'Localizando rua…<small>mova-se para detectar a direção</small>');
+    $('hdg').textContent=w?geoNum(nm(w)):'—';
     clearCross();put($('lanes'),'');return;
   }
   render(analyze(predict(p,h),h));
