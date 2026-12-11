@@ -91,21 +91,35 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 @keyframes flow{to{transform:translateY(32px)}}
 @keyframes bob{50%{transform:scale(1.08)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#cw{flex:none;display:flex;flex-direction:column;align-items:center;width:96px}
+#cw #comp{margin:0}
+#tn{margin-top:9px;max-width:96px;text-align:center;font:600 10.5px/1.2 var(--lcd);color:var(--amber);letter-spacing:.3px;text-transform:uppercase;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+#comp.hit{animation:hit 1s ease-out}
+@keyframes hit{from{box-shadow:0 0 0 0 var(--redhi)}to{box-shadow:0 0 0 22px transparent}}
+#qlist{margin-bottom:4px}
+.qi{display:flex;align-items:center;gap:6px;margin-top:6px;padding:6px;background:#050505;border-left:4px solid var(--line);border-radius:3px}
+.qi.on{border-left-color:var(--redhi)}
+.qn{flex:1;min-width:0;font:800 17px/1.15 var(--hf);text-transform:uppercase}
+.qn small{display:block;font:600 12px var(--lcd);color:var(--amber);text-transform:none}
+.qi button{flex:none;width:40px;height:40px;border:2px solid #000;border-radius:6px;background:#3a3a3a;color:#fff;font:800 16px var(--hf)}
+.qi button:last-child{background:#a31a20}
+.qi button:disabled{opacity:.3}
 </style></head>
 <body><div id="app">
 <div id="lanes"></div>
-<div id="top"><div id="lcd"><span class="k">NÚMERO</span><b id="hdg">—</b><span class="k" id="dk" hidden>DESTINO</span><b id="dst" hidden></b></div><div id="hint"></div><div id="comp"><div id="ring"><div id="tk"></div><b class="n">N</b><b class="e">L</b><b class="s">S</b><b class="w">O</b></div><i id="pt"></i><div id="pw"><svg viewBox="0 0 26 38"><polygon id="nd" points="13,1.5 24,36 13,29 2,36"/></svg></div></div></div>
+<div id="top"><div id="lcd"><span class="k">NÚMERO</span><b id="hdg">—</b><span class="k" id="dk" hidden>DESTINO</span><b id="dst" hidden></b></div><div id="hint"></div><div id="cw"><div id="comp"><div id="ring"><div id="tk"></div><b class="n">N</b><b class="e">L</b><b class="s">S</b><b class="w">O</b></div><i id="pt"></i><div id="pw"><svg viewBox="0 0 26 38"><polygon id="nd" points="13,1.5 24,36 13,29 2,36"/></svg></div></div><div id="tn"></div></div></div>
 <div id="stage"><div id="cross"></div><i id="me"><svg viewBox="0 0 34 34"><polygon points="17,2 30,31 17,24 4,31" fill="#f2f2f2" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg></i></div>
 <div id="cur">Buscando GPS…</div>
-<div id="dbg">v8.7</div>
+<div id="dbg">v8.8</div>
 </div>
 <div id="dlg" hidden><div class="box">
 <div class="ttl">Apontar a bússola para…</div>
-<div id="cur-t" class="sub"></div>
+<div id="qt" class="sub" hidden>DESTINOS · a bússola aponta para o nº 1 (▲▼ muda a ordem)</div>
+<div id="qlist"></div>
 <input id="q" placeholder="Rua, número ou lugar (ex.: Rua Nunes Machado, 200)" autocomplete="off" autocapitalize="words" enterkeyhint="search">
 <button class="b" id="go">Buscar</button>
 <div id="res"></div>
-<button class="b g" id="norm" hidden>Voltar ao normal (rumo atual)</button>
+<button class="b g" id="norm" hidden>Limpar lista e voltar ao normal</button>
 <button class="b g" id="cls">Fechar</button>
 </div></div>
 <script>
@@ -118,8 +132,30 @@ const ARW={left:'←',slight_left:'↖',sharp_left:'↰',right:'→',slight_righ
 let ways=[],prev=null,hd=null,cur=null;
 let spd=0,gpsAcc=20,fixT=0,lastWay=null,rot=0;
 const CARD=['N','NE','L','SE','S','SO','O','NO'];
-let tgt=null,prot=0;
-try{tgt=JSON.parse(localStorage.getItem('tgt')||'null')}catch(e){}
+let tgts=[],tgt=null,prot=0,tgtArmed=false,onCnt=0;
+try{tgts=JSON.parse(localStorage.getItem('tgts')||'null')||[];if(!tgts.length){const o=JSON.parse(localStorage.getItem('tgt')||'null');if(o)tgts=[o]}}catch(e){}
+tgts.forEach(t=>{if(!t.label)t.label=String(t.name||'').split(',')[0]});
+tgt=tgts[0]||null;
+function syncTgt(){
+  const n=tgts[0]||null;
+  if(n!==tgt){tgtArmed=false;onCnt=0}
+  tgt=n;
+  try{localStorage.setItem('tgts',JSON.stringify(tgts));localStorage.removeItem('tgt')}catch(e){}
+  compassUpdate();
+}
+function arrive(){
+  tgts.shift();syncTgt();
+  const c=$('comp');c.classList.remove('hit');void c.offsetWidth;c.classList.add('hit');
+}
+// chegou: a menos de 40 m do ponto, ou entrou na rua marcada (depois de ter estado fora dela)
+function checkArrive(name){
+  if(!tgt)return;
+  if(cur&&Math.hypot(...xy(tgt,cur))<40){arrive();return}
+  if(tgt.road&&name){
+    if(!sameRoad(name,tgt.road)){tgtArmed=true;onCnt=0}
+    else if(tgtArmed&&++onCnt>=4)arrive();
+  }else onCnt=0;
+}
 const fmtD=m=>m<950?Math.round(m/10)*10+' m':(m/1000).toFixed(m<10000?1:0)+' km';
 function compassUpdate(){
   const h=hd==null?0:hd;
@@ -128,6 +164,8 @@ function compassUpdate(){
   $('comp').classList.toggle('tgt',!!tgt);
   let pr=0;
   $('dk').hidden=$('dst').hidden=!tgt;
+  $('dk').textContent='DESTINO'+(tgts.length>1?' 1/'+tgts.length:'');
+  $('tn').textContent=tgt?tgt.label:'';
   if(tgt&&cur){
     const v=xy(tgt,cur);
     pr=nd(brg([0,0],v)-h);
@@ -152,7 +190,7 @@ const T=0.005,M=0.0008,KEEP=['name','ref','oneway','junction','highway','bridge'
 const tw={},loading={},failAt={};
 let lastK='';
 const tk=(i,j)=>i+'_'+j;
-const status=m=>{$('dbg').textContent='v8.7 · '+new Date().toLocaleTimeString()+' · '+m};
+const status=m=>{$('dbg').textContent='v8.8 · '+new Date().toLocaleTimeString()+' · '+m};
 const slim=e=>({id:e.id,nodes:e.nodes,geometry:e.geometry.map(q=>({lat:q.lat,lon:q.lon})),tags:Object.fromEntries(KEEP.filter(k=>e.tags&&e.tags[k]!=null).map(k=>[k,e.tags[k]]))});
 
 function rebuild(i,j){
@@ -402,6 +440,7 @@ function syncCross(list){
 }
 function render(r){
   lastR=r;
+  checkArrive(r?r.name:null);
   if(!r){put($('cur'),'Sem rua detectada<small>mova-se para calibrar a direção</small>');clearCross();put($('lanes'),'');return}
   const sm=[geo.bairro,r.nl&&`${r.nl} faixa${r.nl>1?'s':''}`].filter(Boolean).map(esc).join(' · ');
   put($('cur'),esc(r.name)+(sm?`<small>${sm}</small>`:''));
@@ -467,6 +506,7 @@ function update(p,h){
   geoUpdate(p);
   if(h==null){
     const w=nearest(p);
+    checkArrive(w?nm(w):null);
     put($('cur'),w?esc(nm(w))+'<small>'+(geo.bairro?esc(geo.bairro):'mova-se para ver ruas transversais e faixas')+'</small>':'Localizando rua…<small>mova-se para detectar a direção</small>');
     $('hdg').textContent=w?geoNum(nm(w)):'—';
     clearCross();put($('lanes'),'');return;
@@ -490,29 +530,56 @@ async function geocode(txt){
   let out=[];
   const b=cur?`&viewbox=${cur.lon-0.35},${cur.lat+0.35},${cur.lon+0.35},${cur.lat-0.35}`:'';
   try{
-    const j=await (await fetchT('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=pt-BR&q='+encodeURIComponent(txt)+b)).json();
-    out=j.map(x=>({name:x.display_name,lat:+x.lat,lon:+x.lon}));
+    const j=await (await fetchT('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=pt-BR&q='+encodeURIComponent(txt)+b)).json();
+    out=j.map(x=>{
+      const a=x.address||{},road=a.road||a.pedestrian||a.footway||'';
+      let label=(x.name&&x.name!==a.house_number)?x.name:road;
+      if(!label)label=String(x.display_name||'').split(',')[0];
+      if(a.house_number&&label===road)label+=', '+a.house_number;
+      return{name:x.display_name,label,road,lat:+x.lat,lon:+x.lon};
+    });
   }catch(e){}
   if(!out.length){
     const j=await (await fetchT('https://photon.komoot.io/api/?limit=6&q='+encodeURIComponent(txt)+(cur?`&lat=${cur.lat}&lon=${cur.lon}`:''))).json();
-    out=j.features.map(f=>{const p=f.properties;
-      return{name:[p.name,p.street&&(p.street+(p.housenumber?', '+p.housenumber:'')),p.district||p.city,p.state].filter(Boolean).join(', '),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]}});
+    out=j.features.map(f=>{
+      const p=f.properties,st=p.street||(p.osm_key==='highway'?p.name:'')||'';
+      let label=(p.osm_key==='highway'||!p.name)?(p.street||p.name||''):p.name;
+      if(p.housenumber&&label===st)label+=', '+p.housenumber;
+      return{name:[p.name,p.street&&(p.street+(p.housenumber?', '+p.housenumber:'')),p.district||p.city,p.state].filter(Boolean).join(', '),label:label||'Destino',road:st,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]};
+    });
   }
   if(cur)for(const r of out){const v=xy(r,cur);r.d=Math.hypot(v[0],v[1])}
   return cur?out.sort((a,b)=>a.d-b.d):out;
 }
-function openDlg(){
-  $('dlg').hidden=false;$('res').textContent='';
-  $('cur-t').textContent=tgt?'Destino atual: '+tgt.name:'';
-  $('norm').hidden=!tgt;
-  $('q').focus();
+const nowD=t=>{if(!cur)return null;const v=xy(t,cur);return Math.hypot(v[0],v[1])};
+function renderQ(){
+  const el=$('qlist');el.innerHTML='';
+  $('qt').hidden=!tgts.length;$('norm').hidden=!tgts.length;
+  tgts.forEach((t,i)=>{
+    const row=document.createElement('div');row.className='qi'+(i===0?' on':'');
+    const n=document.createElement('div');n.className='qn';
+    n.textContent=(i+1)+'. '+t.label;
+    const d=nowD(t);
+    if(d!=null){const sm=document.createElement('small');sm.textContent=fmtD(d);n.appendChild(sm)}
+    row.appendChild(n);
+    [['▲',()=>moveT(i,-1),i===0],['▼',()=>moveT(i,1),i===tgts.length-1],['✕',()=>removeT(i),false]].forEach(([tx,fn,dis])=>{
+      const b=document.createElement('button');b.textContent=tx;b.disabled=dis;b.onclick=fn;row.appendChild(b);
+    });
+    el.appendChild(row);
+  });
 }
+function moveT(i,dx){const j=i+dx;if(j<0||j>=tgts.length)return;[tgts[i],tgts[j]]=[tgts[j],tgts[i]];syncTgt();renderQ()}
+function removeT(i){tgts.splice(i,1);syncTgt();renderQ()}
+function addT(r){
+  if(tgts.some(t=>Math.abs(t.lat-r.lat)<1e-5&&Math.abs(t.lon-r.lon)<1e-5)){$('res').textContent='Esse destino já está na lista.';return}
+  const label=r.label||String(r.name).split(',')[0];
+  tgts.push({name:r.name,label,road:r.road||'',lat:r.lat,lon:r.lon});
+  syncTgt();renderQ();
+  $('res').textContent='Adicionado: '+label+'. Busque outro ou toque em Fechar.';
+  $('q').value='';
+}
+function openDlg(){$('dlg').hidden=false;$('res').textContent='';renderQ();$('q').focus()}
 function closeDlg(){$('dlg').hidden=true;$('q').blur()}
-function setTgt(t){
-  tgt=t;
-  try{t?localStorage.setItem('tgt',JSON.stringify(t)):localStorage.removeItem('tgt')}catch(e){}
-  compassUpdate();closeDlg();
-}
 async function search(){
   const txt=$('q').value.trim();if(!txt)return;
   $('res').textContent='Buscando…';
@@ -524,7 +591,7 @@ async function search(){
       const b=document.createElement('button');
       b.textContent=r.name;
       if(r.d!=null){const sm=document.createElement('small');sm.textContent='a '+fmtD(r.d);b.appendChild(sm)}
-      b.onclick=()=>setTgt({name:r.name,lat:r.lat,lon:r.lon});
+      b.onclick=()=>addT(r);
       $('res').appendChild(b);
     });
   }catch(e){$('res').textContent='Não consegui buscar agora ('+(e.name||'erro')+'). Tente de novo.'}
@@ -532,7 +599,7 @@ async function search(){
 $('comp').addEventListener('click',openDlg);
 $('go').addEventListener('click',search);
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
-$('norm').addEventListener('click',()=>setTgt(null));
+$('norm').addEventListener('click',()=>{tgts=[];syncTgt();renderQ();closeDlg()});
 $('cls').addEventListener('click',closeDlg);
 compassUpdate();
 
