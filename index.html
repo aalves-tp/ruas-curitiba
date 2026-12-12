@@ -91,9 +91,10 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 @keyframes flow{to{transform:translateY(32px)}}
 @keyframes bob{50%{transform:scale(1.08)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-#cw{flex:none;display:flex;flex-direction:column;align-items:center;width:96px}
+#cw{flex:none;display:flex;flex-direction:column;align-items:center}
 #cw #comp{margin:0}
-#tn{margin-top:9px;max-width:96px;text-align:center;font:600 10.5px/1.2 var(--lcd);color:var(--amber);letter-spacing:.3px;text-transform:uppercase;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+#tn{margin-top:8px;text-align:center;font:600 15px/1.2 var(--lcd);color:var(--amber);letter-spacing:.4px;text-transform:uppercase;word-break:break-word}
+#tn:empty{display:none}
 #comp.hit{animation:hit 1s ease-out}
 @keyframes hit{from{box-shadow:0 0 0 0 var(--redhi)}to{box-shadow:0 0 0 22px transparent}}
 #qlist{margin-bottom:4px}
@@ -107,10 +108,11 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 </style></head>
 <body><div id="app">
 <div id="lanes"></div>
-<div id="top"><div id="lcd"><span class="k">NÚMERO</span><b id="hdg">—</b><span class="k" id="dk" hidden>DESTINO</span><b id="dst" hidden></b></div><div id="hint"></div><div id="cw"><div id="comp"><div id="ring"><div id="tk"></div><b class="n">N</b><b class="e">L</b><b class="s">S</b><b class="w">O</b></div><i id="pt"></i><div id="pw"><svg viewBox="0 0 26 38"><polygon id="nd" points="13,1.5 24,36 13,29 2,36"/></svg></div></div><div id="tn"></div></div></div>
+<div id="top"><div id="lcd"><span class="k">NÚMERO</span><b id="hdg">—</b><span class="k" id="dk" hidden>DESTINO</span><b id="dst" hidden></b></div><div id="hint"></div><div id="cw"><div id="comp"><div id="ring"><div id="tk"></div><b class="n">N</b><b class="e">L</b><b class="s">S</b><b class="w">O</b></div><i id="pt"></i><div id="pw"><svg viewBox="0 0 26 38"><polygon id="nd" points="13,1.5 24,36 13,29 2,36"/></svg></div></div></div></div>
 <div id="stage"><div id="cross"></div><i id="me"><svg viewBox="0 0 34 34"><polygon points="17,2 30,31 17,24 4,31" fill="#f2f2f2" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg></i></div>
+<div id="tn"></div>
 <div id="cur">Buscando GPS…</div>
-<div id="dbg">v8.8</div>
+<div id="dbg">v8.8.1</div>
 </div>
 <div id="dlg" hidden><div class="box">
 <div class="ttl">Apontar a bússola para…</div>
@@ -190,7 +192,7 @@ const T=0.005,M=0.0008,KEEP=['name','ref','oneway','junction','highway','bridge'
 const tw={},loading={},failAt={};
 let lastK='';
 const tk=(i,j)=>i+'_'+j;
-const status=m=>{$('dbg').textContent='v8.8 · '+new Date().toLocaleTimeString()+' · '+m};
+const status=m=>{$('dbg').textContent='v8.8.1 · '+new Date().toLocaleTimeString()+' · '+m};
 const slim=e=>({id:e.id,nodes:e.nodes,geometry:e.geometry.map(q=>({lat:q.lat,lon:q.lon})),tags:Object.fromEntries(KEEP.filter(k=>e.tags&&e.tags[k]!=null).map(k=>[k,e.tags[k]]))});
 
 function rebuild(i,j){
@@ -406,7 +408,6 @@ function analyze(p,h){
   const mv=new Set(fl.filter(c=>c.d<fl[0].d+30).map(c=>c.side));
   return{name:nm(w),ref:w.tags.ref,cross:fl,lanes:lanesOf(w,dir,mv),wid:w.id,dir,nl:w.tags.lanes};
 }
-
 let lastR=null;
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const put=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
