@@ -1,4 +1,4 @@
-const CACHE = "ruas-v2";
+const CACHE = "ruas-v3";
 const CORE = ["./", "./index.html", "./icon.svg", "./icon-32.png", "./icon-152.png", "./icon-167.png", "./icon-180.png", "./icon-192.png", "./icon-512.png", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
