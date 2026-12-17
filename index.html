@@ -117,7 +117,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 <div id="stage"><div id="cross"></div><i id="me"><svg viewBox="0 0 34 34"><polygon points="17,2 30,31 17,24 4,31" fill="#f2f2f2" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg></i></div>
 <div id="tn"></div>
 <div id="cur">Buscando GPS…</div>
-<div id="dbg">v8.8.1</div>
+<div id="dbg">v8.9</div>
 </div>
 <div id="dlg" hidden><div class="box">
 <div class="ttl">Apontar a bússola para…</div>
@@ -198,7 +198,7 @@ const T=0.005,M=0.0008,KEEP=['name','ref','oneway','junction','highway','bridge'
 const tw={},loading={},failAt={};
 let lastK='';
 const tk=(i,j)=>i+'_'+j;
-const status=m=>{$('dbg').textContent='v8.8.1 · '+new Date().toLocaleTimeString()+' · '+m};
+const status=m=>{$('dbg').textContent='v8.9 · '+new Date().toLocaleTimeString()+' · '+m};
 const slim=e=>({id:e.id,nodes:e.nodes,geometry:e.geometry.map(q=>({lat:q.lat,lon:q.lon})),tags:Object.fromEntries(KEEP.filter(k=>e.tags&&e.tags[k]!=null).map(k=>[k,e.tags[k]]))});
 
 function rebuild(i,j){
