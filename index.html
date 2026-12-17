@@ -100,12 +100,13 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 #cw #comp{margin:0}
 #tn{margin-top:8px;text-align:center;font:600 15px/1.2 var(--lcd);color:var(--amber);letter-spacing:.4px;text-transform:uppercase;word-break:break-word}
 #tn:empty{display:none}
+#tn .ar{font-size:1.5em;line-height:1;vertical-align:-.12em;margin:0 .45em;color:var(--fg)}
 #comp.hit{animation:hit 1s ease-out}
 @keyframes hit{from{box-shadow:0 0 0 0 var(--redhi)}to{box-shadow:0 0 0 22px transparent}}
 #qlist{margin-bottom:4px}
-.qi{display:flex;align-items:center;gap:6px;margin-top:6px;padding:6px;background:#050505;border-left:4px solid var(--line);border-radius:3px}
+.qi{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:6px;background:#050505;border-left:4px solid var(--line);border-radius:3px}
 .qi.on{border-left-color:var(--redhi)}
-.qn{flex:1;min-width:0;font:800 17px/1.15 var(--hf);text-transform:uppercase}
+.qn{flex:1 0 100%;min-width:0;font:800 17px/1.15 var(--hf);text-transform:uppercase}
 .qn small{display:block;font:600 12px var(--lcd);color:var(--amber);text-transform:none}
 .qi button{flex:none;width:40px;height:40px;border:2px solid #000;border-radius:6px;background:#3a3a3a;color:#fff;font:800 16px var(--hf)}
 .qi button:last-child{background:#a31a20}
@@ -121,7 +122,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.1;bac
 </div>
 <div id="dlg" hidden><div class="box">
 <div class="ttl">Apontar a bússola para…</div>
-<div id="qt" class="sub" hidden>DESTINOS · a bússola aponta para o nº 1 (▲▼ muda a ordem)</div>
+<div id="qt" class="sub" hidden>DESTINOS · a bússola aponta para o nº 1 · ← → direção · ▲▼ ordem</div>
 <div id="qlist"></div>
 <input id="q" placeholder="Rua, número ou lugar (ex.: Rua Nunes Machado, 200)" autocomplete="off" autocapitalize="words" enterkeyhint="search">
 <button class="b" id="go">Buscar</button>
@@ -173,7 +174,16 @@ function compassUpdate(){
   let pr=0;
   $('dk').hidden=$('dst').hidden=!tgt;
   $('dk').textContent='DESTINO'+(tgts.length>1?' 1/'+tgts.length:'');
-  $('tn').textContent=tgt?tgt.label:'';
+  const tn=$('tn'),tk2=tgt?(tgt.dir||'')+'|'+tgt.label:'';
+  if(tn._k!==tk2){
+    tn._k=tk2;tn.textContent='';
+    if(tgt){
+      const ar=c=>{const a=document.createElement('span');a.className='ar';a.textContent=c;return a};
+      if(tgt.dir==='L')tn.appendChild(ar('←'));
+      tn.appendChild(document.createTextNode(tgt.label));
+      if(tgt.dir==='R')tn.appendChild(ar('→'));
+    }
+  }
   if(tgt&&cur){
     const v=xy(tgt,cur);
     pr=nd(brg([0,0],v)-h);
@@ -565,22 +575,30 @@ function renderQ(){
   tgts.forEach((t,i)=>{
     const row=document.createElement('div');row.className='qi'+(i===0?' on':'');
     const n=document.createElement('div');n.className='qn';
-    n.textContent=(i+1)+'. '+t.label;
+    n.textContent=(i+1)+'. '+(t.dir==='L'?'← ':'')+t.label+(t.dir==='R'?' →':'');
     const d=nowD(t);
     if(d!=null){const sm=document.createElement('small');sm.textContent=fmtD(d);n.appendChild(sm)}
     row.appendChild(n);
-    [['▲',()=>moveT(i,-1),i===0],['▼',()=>moveT(i,1),i===tgts.length-1],['✕',()=>removeT(i),false]].forEach(([tx,fn,dis])=>{
-      const b=document.createElement('button');b.textContent=tx;b.disabled=dis;b.onclick=fn;row.appendChild(b);
-    });
+    const qc=document.createElement('div');qc.className='qc';
+    const mkb=(tx,fn,dis,on)=>{const b=document.createElement('button');b.textContent=tx;b.disabled=!!dis;if(on)b.className='on';b.onclick=fn;qc.appendChild(b)};
+    mkb('←',()=>setDir(i,'L'),false,t.dir==='L');
+    mkb('→',()=>setDir(i,'R'),false,t.dir==='R');
+    const sp=document.createElement('span');sp.className='sp';qc.appendChild(sp);
+    mkb('▲',()=>moveT(i,-1),i===0);
+    mkb('▼',()=>moveT(i,1),i===tgts.length-1);
+    mkb('✕',()=>removeT(i),false);
+    row.appendChild(qc);
     el.appendChild(row);
   });
 }
+// direcao em que a rua deve ser tomada: toque de novo para tirar
+function setDir(i,d){tgts[i].dir=tgts[i].dir===d?'':d;syncTgt();renderQ()}
 function moveT(i,dx){const j=i+dx;if(j<0||j>=tgts.length)return;[tgts[i],tgts[j]]=[tgts[j],tgts[i]];syncTgt();renderQ()}
 function removeT(i){tgts.splice(i,1);syncTgt();renderQ()}
 function addT(r){
   if(tgts.some(t=>Math.abs(t.lat-r.lat)<1e-5&&Math.abs(t.lon-r.lon)<1e-5)){$('res').textContent='Esse destino já está na lista.';return}
   const label=r.label||String(r.name).split(',')[0];
-  tgts.push({name:r.name,label,road:r.road||'',lat:r.lat,lon:r.lon});
+  tgts.push({name:r.name,label,road:r.road||'',lat:r.lat,lon:r.lon,dir:''});
   syncTgt();renderQ();
   $('res').textContent='Adicionado: '+label+'. Busque outro ou toque em Fechar.';
   $('q').value='';
