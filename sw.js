@@ -1,5 +1,5 @@
-const CACHE = "ruas-v4";
-const CORE = ["./", "./index.html", "./icon.svg", "./icon-32.png", "./icon-152.png", "./icon-167.png", "./icon-180.png", "./icon-192.png", "./icon-512.png", "./manifest.webmanifest"];
+const CACHE = "ruas-v5";
+const CORE = ["./", "./index.html", "./icon.svg", "./92C741C1-FCD8-44DA-A4BF-81B80E880E5A.jpeg", "./icon-32.png", "./icon-152.png", "./icon-167.png", "./icon-180.png", "./icon-192.png", "./icon-512.png", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)));
